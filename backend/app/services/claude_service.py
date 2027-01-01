@@ -72,15 +72,18 @@ class ClaudeService:
         if self.provider == "chatgpt":
             return chatgpt_service.complete(prompt, self.model)
 
+        return self._complete_openai(prompt, self.model, max_tokens)
+
+    def _complete_openai(self, content: str | list[dict], model: str, max_tokens: int) -> str:
         headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"} if settings.LLM_API_KEY else {}
         response = httpx.post(
             f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions",
             headers=headers,
             json={
-                "model": self.model,
+                "model": model,
                 "max_tokens": max_tokens,
                 "temperature": 0.2,
-                "messages": [{"role": "user", "content": prompt}],
+                "messages": [{"role": "user", "content": content}],
             },
             timeout=120,
         )
@@ -93,17 +96,37 @@ class ClaudeService:
         return self._parse_ai_response(self._complete(prompt, max_tokens=2048), document_type)
 
     def analyze_document_image(self, image_path: Path, document_type: Optional[str] = None) -> dict:
-        """Analyze a document image using Claude Vision API."""
-        if self.provider != "claude":
-            raise NotImplementedError("Image analysis is only implemented for LLM_PROVIDER=claude")
-        with open(image_path, "rb") as f:
-            image_data = base64.standard_b64encode(f.read()).decode("utf-8")
+        """Send images only to Claude or an explicitly configured vision model."""
+        vision_model = (settings.LLM_VISION_MODEL or "").strip()
+        if self.provider == "openai":
+            if not vision_model:
+                raise NotImplementedError("Set LLM_VISION_MODEL to enable image analysis")
+        elif self.provider != "claude":
+            raise NotImplementedError("Image analysis is unavailable for this provider")
 
         media_type_map = {
             ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
             ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp"
         }
-        media_type = media_type_map.get(image_path.suffix.lower(), "image/jpeg")
+        suffix = image_path.suffix.lower()
+        if self.provider == "openai" and suffix not in media_type_map:
+            raise ValueError("Unsupported image format")
+        media_type = media_type_map.get(suffix, "image/jpeg")
+        image_data = base64.standard_b64encode(image_path.read_bytes()).decode("ascii")
+        prompt = self._build_vision_analysis_prompt(document_type)
+
+        if self.provider == "openai":
+            content = [
+                {"type": "text", "text": prompt},
+                {"type": "image_url", "image_url": {"url": f"data:{media_type};base64,{image_data}"}},
+            ]
+            result = self._complete_openai(content, vision_model, max_tokens=4096)
+            if not isinstance(result, str):
+                raise ValueError("Invalid vision response")
+            metadata = self._parse_ai_response(result, document_type)
+            if not isinstance(metadata, dict) or not isinstance(metadata.get("extracted_text"), str):
+                raise ValueError("Invalid vision response")
+            return metadata
 
         response = self.client.messages.create(
             model=self.model,
@@ -115,7 +138,7 @@ class ClaudeService:
                         "type": "image",
                         "source": {"type": "base64", "media_type": media_type, "data": image_data},
                     },
-                    {"type": "text", "text": self._build_vision_analysis_prompt(document_type)}
+                    {"type": "text", "text": prompt}
                 ],
             }],
         )

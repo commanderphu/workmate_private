@@ -52,7 +52,16 @@ Verarbeitet hochgeladene Dokumente durch eine vollständige Pipeline: Upload →
   - Email-Anhänge (Auto-Import)
   
 - **OCR & Vision:**
-  - Claude Vision API (primär)
+  - Claude Vision bleibt die Voreinstellung.
+  - Bei `LLM_PROVIDER=openai` aktiviert erst ein gesetztes `LLM_VISION_MODEL` die Bildanalyse.
+    Der Worker sendet den **vollständigen Scan** als Base64-Daten-URL mit dem Analyseauftrag
+    an `LLM_BASE_URL` unter `/chat/completions`. Vor dem Aktivieren prüfen, ob dieser Dienst
+    die Dokumente verarbeiten darf und ob das Modell Bildeingaben unterstützt.
+    Es gelten dieselben Zugangsdaten wie für Text. Für einen lokalen Server ohne
+    Authentifizierung bleibt `LLM_API_KEY` leer.
+  - `LLM_MODEL` bleibt für Text und PDF mit OCR zuständig. Um den Bildversand wieder
+    abzuschalten, `LLM_VISION_MODEL` im Worker entfernen oder leer lassen.
+    Bei einem Fehler wird kein anderer Dienst aufgerufen. `chatgpt` bleibt auf Text beschränkt.
   - Tesseract OCR (Fallback)
   - Multi-Language Support (DE, EN)
   

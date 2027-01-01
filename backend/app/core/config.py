@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     LLM_BASE_URL: Optional[str] = None  # e.g. https://api.groq.com/openai/v1
     LLM_API_KEY: Optional[str] = None  # optional for local Ollama
     LLM_MODEL: Optional[str] = None  # for claude optional, default see claude_service.py
+    LLM_VISION_MODEL: Optional[str] = None  # explicit opt-in for images with LLM_PROVIDER=openai
 
     # Self-hosted setups can stay open, prod sets this to false (docker-compose.prod.yml)
     REGISTRATION_ENABLED: bool = True
