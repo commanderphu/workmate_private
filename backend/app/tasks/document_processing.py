@@ -56,7 +56,7 @@ def process_document(document_id: str):
 
         claude_service = ClaudeService()
 
-        # For images: Use Claude Vision API directly (more accurate)
+        # For images: Use the configured vision provider directly
         if document.file.mime_type.startswith("image/"):
             metadata = claude_service.analyze_document_image(
                 image_path=Path(file_path),
@@ -84,7 +84,7 @@ def process_document(document_id: str):
             document.confidence_score = ocr_confidence
             db.commit()
 
-            # Analyze extracted text with Claude
+            # Analyze extracted text with the configured text model
             metadata = claude_service.analyze_document(
                 text=extracted_text,
                 document_type=document.type if document.type != "other" else None
